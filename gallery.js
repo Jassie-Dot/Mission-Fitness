@@ -39,7 +39,7 @@
     if (!visiblePhotos.length) return;
     activeIndex = (index + visiblePhotos.length) % visiblePhotos.length;
     const item = visiblePhotos[activeIndex];
-    if (!item.url) return;
+    if (!item.url || item.failed) return;
     lightboxImg.src = item.url;
     lightboxImg.alt = item.title || 'Mission Fitness Gym Photo';
     lightboxCaption.textContent = `${item.title}${item.caption ? ` — ${item.caption}` : ''}`;
@@ -97,6 +97,17 @@
         card.classList.add('is-visible');
         if (card.classList.contains('has-photo')) {
           card.addEventListener('click', () => openLightbox(Number(card.dataset.index)));
+          card.querySelector('img').addEventListener('error', () => {
+            const photo = visiblePhotos[Number(card.dataset.index)];
+            if (photo) photo.failed = true;
+            card.classList.remove('has-photo');
+            card.querySelector('img').remove();
+            const fallback = document.createElement('div');
+            fallback.className = 'gallery-placeholder';
+            fallback.setAttribute('aria-label', 'Image temporarily unavailable');
+            fallback.innerHTML = '<span>IMAGE TEMPORARILY<br>UNAVAILABLE</span>';
+            card.prepend(fallback);
+          }, { once: true });
         }
       });
     });
@@ -114,7 +125,26 @@
     });
   });
 
-  const FALLBACK_GALLERY = [];
+  const FALLBACK_GALLERY = [
+    {
+      id: 'illustrative-strength', category: 'strength', source: 'illustrative', tag: 'Illustrative',
+      title: 'Strength Training Inspiration',
+      caption: 'Example gym photo only — this is not the Mission Fitness facility.',
+      url: 'https://images.unsplash.com/photo-1689877020200-403d8542d95d?auto=format&fit=crop&w=1200&q=78'
+    },
+    {
+      id: 'illustrative-equipment', category: 'strength', source: 'illustrative', tag: 'Illustrative',
+      title: 'Fitness Equipment Inspiration',
+      caption: 'Example gym photo only — this is not the Mission Fitness facility.',
+      url: 'https://images.unsplash.com/photo-1697490562519-3eb03dab6d5f?auto=format&fit=crop&w=1200&q=78'
+    }
+  ];
+
+  function updateFilters() {
+    filterBtns.forEach((btn) => {
+      btn.hidden = btn.dataset.filter !== 'all' && !allPhotos.some((photo) => photo.category === btn.dataset.filter);
+    });
+  }
 
   async function loadGallery() {
     try {
@@ -125,7 +155,7 @@
         ? data.photos.filter((photo) => ['google', 'local'].includes(photo.source) && photo.url)
         : [];
       allPhotos = realPhotos.length ? realPhotos : FALLBACK_GALLERY;
-      document.querySelector('.gallery-filters').hidden = allPhotos.length === 0;
+      updateFilters();
       if (realPhotos.length && data.source === 'google') {
         gallerySourceText.textContent = `Real Google Maps photos (${allPhotos.length})`;
         galleryNotice.hidden = true;
@@ -133,14 +163,14 @@
         gallerySourceText.textContent = `Real gym photos (${allPhotos.length})`;
         galleryNotice.hidden = true;
       } else {
-        gallerySourceText.textContent = 'Authentic gym photos coming soon';
+        gallerySourceText.textContent = 'Illustrative reference photos';
         galleryNotice.hidden = false;
       }
       renderGallery('all');
     } catch {
       allPhotos = FALLBACK_GALLERY;
-      document.querySelector('.gallery-filters').hidden = true;
-      gallerySourceText.textContent = 'Authentic gym photos coming soon';
+      updateFilters();
+      gallerySourceText.textContent = 'Illustrative reference photos';
       galleryNotice.hidden = false;
       renderGallery('all');
     }

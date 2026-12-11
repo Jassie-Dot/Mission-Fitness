@@ -8,6 +8,24 @@
   const formError = document.getElementById('formError');
   const formStatus = document.getElementById('formStatus');
   const goalSelect = document.getElementById('goal');
+  const heroImage = document.querySelector('.hero-img');
+
+  if (heroImage) {
+    heroImage.addEventListener('error', () => {
+      heroImage.hidden = true;
+      const note = document.querySelector('.hero-image-note');
+      if (note) note.textContent = 'Illustrative photo temporarily unavailable';
+    }, { once: true });
+  }
+
+  document.querySelectorAll('.bento-photo').forEach((image) => {
+    image.addEventListener('error', () => {
+      const fallback = document.createElement('div');
+      fallback.className = 'photo-placeholder';
+      fallback.innerHTML = '<span>ILLUSTRATIVE PHOTO<br>TEMPORARILY UNAVAILABLE</span>';
+      image.replaceWith(fallback);
+    }, { once: true });
+  });
 
   const liveGymStatus = document.getElementById('liveGymStatus');
   const reviewsGrid = document.getElementById('reviewsGrid');
