@@ -12,9 +12,6 @@
   const liveGymStatus = document.getElementById('liveGymStatus');
   const reviewsGrid = document.getElementById('reviewsGrid');
   const reviewsMeta = document.getElementById('reviewsMeta');
-  const toggleReviewFormBtn = document.getElementById('toggleReviewFormBtn');
-  const reviewForm = document.getElementById('reviewForm');
-  const reviewError = document.getElementById('reviewError');
 
   // 1. Live IST Gym Status Badge
   function updateLiveGymStatus() {
@@ -79,19 +76,22 @@
 
   // 4. Mobile menu toggle
   if (mobileMenuBtn && mobileDrawer) {
+    const setMenuOpen = (open) => {
+      mobileMenuBtn.setAttribute('aria-expanded', String(open));
+      mobileDrawer.setAttribute('aria-hidden', String(!open));
+      mobileDrawer.inert = !open;
+      mobileDrawer.classList.toggle('open', open);
+      document.body.classList.toggle('menu-open', open);
+      if (open) mobileDrawer.querySelector('a, button')?.focus();
+      else mobileMenuBtn.focus();
+    };
     mobileMenuBtn.addEventListener('click', () => {
-      const isOpen = mobileMenuBtn.getAttribute('aria-expanded') === 'true';
-      mobileMenuBtn.setAttribute('aria-expanded', String(!isOpen));
-      mobileDrawer.setAttribute('aria-hidden', String(isOpen));
-      mobileDrawer.classList.toggle('open', !isOpen);
+      setMenuOpen(mobileMenuBtn.getAttribute('aria-expanded') !== 'true');
     });
-
-    mobileDrawer.querySelectorAll('a').forEach((link) => {
-      link.addEventListener('click', () => {
-        mobileMenuBtn.setAttribute('aria-expanded', 'false');
-        mobileDrawer.setAttribute('aria-hidden', 'true');
-        mobileDrawer.classList.remove('open');
-      });
+    mobileDrawer.inert = true;
+    mobileDrawer.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setMenuOpen(false)));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && mobileMenuBtn.getAttribute('aria-expanded') === 'true') setMenuOpen(false);
     });
   }
 
@@ -132,59 +132,23 @@
   function renderReviews(reviews) {
     if (!reviewsGrid) return;
     if (!reviews.length) {
-      reviewsGrid.innerHTML = `
-        <div class="empty-state">
-          <p>No live reviews posted yet. Be the first Mission Fitness member to share your experience, or connect <code>GOOGLE_PLACES_API_KEY</code> in <code>.env</code> to sync Google Maps reviews automatically.</p>
-        </div>`;
+      reviewsGrid.innerHTML = '<div class="empty-state"><p>Google reviews are unavailable right now. View the latest reviews on Google Maps.</p></div>';
       return;
     }
-
     reviewsGrid.innerHTML = reviews.slice(0, 6).map((r) => {
-      const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5)));
-      const sub = r.source === 'google'
-        ? `Google Maps • ${escapeHtml(r.relativeTime || 'Verified')}`
-        : `${escapeHtml(r.locality || 'Palm City, Kohara')} • ${escapeHtml(r.relativeTime || 'Just now')}`;
+      const rating = Math.max(1, Math.min(5, Number(r.rating) || 5));
+      const stars = '★'.repeat(rating);
       return `
         <article class="glass-card review-card">
-          <div class="stars" aria-label="${Number(r.rating) || 5} out of 5 stars">${stars}</div>
+          <div class="stars" aria-label="${rating} out of 5 stars">${stars}</div>
           <p class="review-text">“${escapeHtml(r.text)}”</p>
           <div class="reviewer">
             <div class="avatar" aria-hidden="true">${escapeHtml(getInitials(r.author))}</div>
-            <div>
-              <strong>${escapeHtml(r.author)}</strong>
-              <span>${sub}</span>
-            </div>
+            <div><strong>${escapeHtml(r.author)}</strong><span>Google Maps • ${escapeHtml(r.relativeTime || 'Verified')}</span></div>
           </div>
         </article>`;
     }).join('');
   }
-
-  const FALLBACK_REVIEWS = [
-    {
-      author: 'Gurpreet Singh',
-      locality: 'Palm City, Kohara',
-      rating: 5,
-      text: 'Best gym near Kohara by far. Squat racks and dumbbells are always organized, and trainers actively help with lifting form.',
-      relativeTime: '2 weeks ago',
-      source: 'local'
-    },
-    {
-      author: 'Harleen Kaur',
-      locality: 'Kohara, Ludhiana',
-      rating: 5,
-      text: "The ladies' special slot is super comfortable and well-guided. Clean floor, good AC, and practical fat-loss coaching.",
-      relativeTime: '1 month ago',
-      source: 'local'
-    },
-    {
-      author: 'Rohit Sharma',
-      locality: 'Chandigarh Road, Ludhiana',
-      rating: 5,
-      text: 'Great evening batch energy, smooth plate-loaded machines, and zero ego-lifting crowd. Worth every rupee.',
-      relativeTime: '1 month ago',
-      source: 'local'
-    }
-  ];
 
   async function loadReviews() {
     if (!reviewsGrid) return;
@@ -192,65 +156,19 @@
       const res = await fetch('/api/reviews');
       if (!res.ok) throw new Error('Reviews API error');
       const data = await res.json();
-      const reviews = Array.isArray(data.reviews) && data.reviews.length ? data.reviews : FALLBACK_REVIEWS;
-      if (data.source === 'google') {
-        const ratingText = data.rating
-          ? `Live Google Maps Rating: ${data.rating} ★ (${data.userRatingCount} reviews)`
-          : 'Live reviews synced from Google Maps.';
-        reviewsMeta.innerHTML = data.googleMapsUri
-          ? `${escapeHtml(ratingText)} · <a href="${escapeHtml(data.googleMapsUri)}" target="_blank" rel="noopener noreferrer" class="card-link">View on Google Maps ↗</a>`
-          : escapeHtml(ratingText);
-        if (toggleReviewFormBtn) toggleReviewFormBtn.hidden = true;
-      } else {
-        reviewsMeta.textContent = `Member Rating: ${data.rating || '5.0'} ★ (${reviews.length} member review${reviews.length === 1 ? '' : 's'})`;
-      }
-      renderReviews(reviews);
-    } catch {
+      const verifiedReviews = data.source === 'google' && Array.isArray(data.reviews) ? data.reviews : [];
       if (reviewsMeta) {
-        reviewsMeta.textContent = 'Member Rating: 5.0 ★ (3 member reviews)';
+        reviewsMeta.textContent = verifiedReviews.length && data.rating
+          ? `Google Maps rating: ${data.rating} ★ (${data.userRatingCount || verifiedReviews.length} reviews)`
+          : 'Google reviews are unavailable right now. Check Google Maps for current reviews.';
       }
-      renderReviews(FALLBACK_REVIEWS);
+      renderReviews(verifiedReviews);
+    } catch {
+      if (reviewsMeta) reviewsMeta.textContent = 'Google reviews are unavailable right now. Check Google Maps for current reviews.';
+      renderReviews([]);
     }
   }
   loadReviews();
-
-  if (toggleReviewFormBtn && reviewForm) {
-    toggleReviewFormBtn.addEventListener('click', () => {
-      reviewForm.hidden = !reviewForm.hidden;
-      toggleReviewFormBtn.textContent = reviewForm.hidden ? 'Write a Review' : 'Close Form';
-    });
-
-    reviewForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const author = document.getElementById('reviewAuthor').value.trim();
-      const locality = document.getElementById('reviewLocality').value.trim();
-      const rating = Number(document.getElementById('reviewRating').value);
-      const text = document.getElementById('reviewText').value.trim();
-
-      try {
-        const res = await fetch('/api/reviews', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ author, locality, rating, text })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          reviewError.textContent = data.error || 'Could not post review.';
-          reviewError.hidden = false;
-          return;
-        }
-        reviewError.hidden = true;
-        reviewForm.reset();
-        reviewForm.hidden = true;
-        toggleReviewFormBtn.textContent = 'Write a Review';
-        await loadReviews();
-      } catch {
-        reviewError.textContent = 'Server unavailable. Run npm start to post reviews.';
-        reviewError.hidden = false;
-      }
-    });
-  }
-
   // 7. Lead form -> save to Node.js backend & open pre-filled WhatsApp message
   if (leadForm) {
     leadForm.addEventListener('submit', async (event) => {

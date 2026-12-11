@@ -18,11 +18,20 @@
   let activeIndex = 0;
 
   if (mobileMenuBtn && mobileDrawer) {
-    mobileMenuBtn.addEventListener('click', () => {
-      const isOpen = mobileMenuBtn.getAttribute('aria-expanded') === 'true';
-      mobileMenuBtn.setAttribute('aria-expanded', String(!isOpen));
-      mobileDrawer.setAttribute('aria-hidden', String(isOpen));
-      mobileDrawer.classList.toggle('open', !isOpen);
+    const setMenuOpen = (open) => {
+      mobileMenuBtn.setAttribute('aria-expanded', String(open));
+      mobileDrawer.setAttribute('aria-hidden', String(!open));
+      mobileDrawer.inert = !open;
+      mobileDrawer.classList.toggle('open', open);
+      document.body.classList.toggle('menu-open', open);
+      if (open) mobileDrawer.querySelector('a, button')?.focus();
+      else mobileMenuBtn.focus();
+    };
+    mobileMenuBtn.addEventListener('click', () => setMenuOpen(mobileMenuBtn.getAttribute('aria-expanded') !== 'true'));
+    mobileDrawer.inert = true;
+    mobileDrawer.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setMenuOpen(false)));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && mobileMenuBtn.getAttribute('aria-expanded') === 'true') setMenuOpen(false);
     });
   }
 
@@ -30,6 +39,7 @@
     if (!visiblePhotos.length) return;
     activeIndex = (index + visiblePhotos.length) % visiblePhotos.length;
     const item = visiblePhotos[activeIndex];
+    if (!item.url) return;
     lightboxImg.src = item.url;
     lightboxImg.alt = item.title || 'Mission Fitness Gym Photo';
     lightboxCaption.textContent = `${item.title}${item.caption ? ` — ${item.caption}` : ''}`;
@@ -64,14 +74,16 @@
     if (!visiblePhotos.length) {
       galleryGrid.innerHTML = `
         <div class="empty-state">
-          <p>No photos in this category yet. Switch to <strong>All Photos</strong> or connect your Google Place ID in <code>.env</code> to sync Google Maps uploads.</p>
+          <p>No authentic gym photos have been added here yet. Check Google Maps or come back later for facility photos.</p>
         </div>`;
       return;
     }
 
     galleryGrid.innerHTML = visiblePhotos.map((photo, idx) => `
-      <figure class="gallery-card reveal-ready" style="transition-delay: ${Math.min(idx * 60, 360)}ms" data-index="${idx}">
-        <img src="${photo.url}" alt="${photo.title}" loading="lazy">
+      <figure class="gallery-card reveal-ready ${photo.url ? 'has-photo' : ''}" style="transition-delay: ${Math.min(idx * 60, 360)}ms" data-index="${idx}">
+        ${photo.url
+          ? `<img src="${photo.url}" alt="${photo.title || 'Mission Fitness Gym photo'}" loading="lazy" decoding="async">`
+          : '<div class="gallery-placeholder" aria-label="Authentic Mission Fitness photo will be added here"><span>AUTHENTIC GYM PHOTO<br>TO BE ADDED</span></div>'}
         <figcaption>
           <span class="tag">${photo.tag || 'Mission Fitness'}</span>
           <strong>${photo.title}</strong>
@@ -83,9 +95,9 @@
     requestAnimationFrame(() => {
       galleryGrid.querySelectorAll('.gallery-card').forEach((card) => {
         card.classList.add('is-visible');
-        card.addEventListener('click', () => {
-          openLightbox(Number(card.dataset.index));
-        });
+        if (card.classList.contains('has-photo')) {
+          card.addEventListener('click', () => openLightbox(Number(card.dataset.index)));
+        }
       });
     });
   }
@@ -102,98 +114,33 @@
     });
   });
 
-  const FALLBACK_GALLERY = [
-    {
-      id: 'strength-1',
-      category: 'strength',
-      tag: 'Strength Zone',
-      title: 'Power Racks & Calibrated Barbells',
-      caption: 'Heavy-duty squat stations and Olympic lifting platforms.',
-      url: 'https://images.unsplash.com/photo-1623874106686-5be2b325c8f1?auto=format&fit=crop&w=1400&q=80'
-    },
-    {
-      id: 'strength-2',
-      category: 'strength',
-      tag: 'Free Weights',
-      title: 'Organized Dumbbell & Plate Wall',
-      caption: 'Complete range of rubber-coated dumbbells for progressive overload.',
-      url: 'https://images.unsplash.com/photo-1590487988256-9ed24133863e?auto=format&fit=crop&w=1400&q=80'
-    },
-    {
-      id: 'cardio-1',
-      category: 'cardio',
-      tag: 'Cardio Deck',
-      title: 'Commercial Treadmills & Conditioning',
-      caption: 'Dedicated endurance zone for fat loss and cardiovascular stamina.',
-      url: 'https://images.unsplash.com/photo-1775993167571-cd1ff4cadada?auto=format&fit=crop&w=1400&q=80'
-    },
-    {
-      id: 'functional-1',
-      category: 'functional',
-      tag: 'Functional Turf',
-      title: 'Battle Ropes & Athletic Conditioning',
-      caption: 'High-intensity conditioning tools for explosive strength and core.',
-      url: 'https://plus.unsplash.com/premium_photo-1661301057249-bd008eebd06a?auto=format&fit=crop&w=1400&q=80'
-    },
-    {
-      id: 'machines-1',
-      category: 'strength',
-      tag: 'Hygiene & Layout',
-      title: 'Plate-Loaded Biomechanic Machines',
-      caption: 'Spacious, sanitized training floor with zero cramped aisles.',
-      url: 'https://images.unsplash.com/photo-1778828494354-9b717d36dc99?auto=format&fit=crop&w=1400&q=80'
-    },
-    {
-      id: 'strength-3',
-      category: 'strength',
-      tag: 'Barbell Zone',
-      title: 'Deadlift & Compound Lifting Floor',
-      caption: 'Dedicated platforms for squats, deadlifts, and heavy barbell work.',
-      url: 'https://images.unsplash.com/photo-1605296867724-fa87a8ef53fd?auto=format&fit=crop&w=1400&q=80'
-    },
-    {
-      id: 'strength-4',
-      category: 'google-maps',
-      tag: 'Dumbbell Rack',
-      title: 'Full Dumbbell Progression Lineup',
-      caption: '2.5 kg to 50 kg dumbbells racked cleanly for every split.',
-      url: 'https://images.unsplash.com/photo-1775993699105-4d18bcac7e54?auto=format&fit=crop&w=1400&q=80'
-    },
-    {
-      id: 'functional-2',
-      category: 'functional',
-      tag: 'Kettlebell & Core',
-      title: 'Kettlebell Conditioning Station',
-      caption: 'Functional strength, mobility, and high-calorie burn circuits.',
-      url: 'https://plus.unsplash.com/premium_photo-1671028546491-f70b21a32cc2?auto=format&fit=crop&w=1400&q=80'
-    },
-    {
-      id: 'cardio-2',
-      category: 'cardio',
-      tag: 'HIIT & Stamina',
-      title: 'High-Intensity Battle Rope Zone',
-      caption: 'Metabolic conditioning equipment for fat loss and athletic endurance.',
-      url: 'https://plus.unsplash.com/premium_photo-1682096753944-875d4f37c8d4?auto=format&fit=crop&w=1400&q=80'
-    }
-  ];
+  const FALLBACK_GALLERY = [];
 
   async function loadGallery() {
     try {
       const res = await fetch('/api/gallery');
       if (!res.ok) throw new Error('Gallery API error');
       const data = await res.json();
-      allPhotos = Array.isArray(data.photos) && data.photos.length ? data.photos : FALLBACK_GALLERY;
-      if (data.source === 'google') {
-        gallerySourceText.textContent = `Live from Google Maps (${allPhotos.length} photos)`;
+      const realPhotos = Array.isArray(data.photos)
+        ? data.photos.filter((photo) => ['google', 'local'].includes(photo.source) && photo.url)
+        : [];
+      allPhotos = realPhotos.length ? realPhotos : FALLBACK_GALLERY;
+      document.querySelector('.gallery-filters').hidden = allPhotos.length === 0;
+      if (realPhotos.length && data.source === 'google') {
+        gallerySourceText.textContent = `Real Google Maps photos (${allPhotos.length})`;
+        galleryNotice.hidden = true;
+      } else if (realPhotos.length) {
+        gallerySourceText.textContent = `Real gym photos (${allPhotos.length})`;
         galleryNotice.hidden = true;
       } else {
-        gallerySourceText.textContent = `Facility Showcase (${allPhotos.length} photos)`;
+        gallerySourceText.textContent = 'Authentic gym photos coming soon';
         galleryNotice.hidden = false;
       }
       renderGallery('all');
     } catch {
       allPhotos = FALLBACK_GALLERY;
-      gallerySourceText.textContent = `Facility Showcase (${allPhotos.length} photos)`;
+      document.querySelector('.gallery-filters').hidden = true;
+      gallerySourceText.textContent = 'Authentic gym photos coming soon';
       galleryNotice.hidden = false;
       renderGallery('all');
     }
