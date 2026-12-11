@@ -294,16 +294,15 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ fullName, phone, goal, batch })
         });
-        const data = await res.json();
-        if (!res.ok) {
-          formError.textContent = data.error || 'Could not submit your request. Please try again.';
-          formError.hidden = false;
-          return;
+        if (res.ok) {
+          const data = await res.json();
+          if (data.whatsappUrl) {
+            waUrl = data.whatsappUrl;
+          }
+          formStatus.textContent = 'Saved! Opening WhatsApp with your trial pass request…';
+        } else {
+          formStatus.textContent = 'Opening WhatsApp with your trial pass request…';
         }
-        if (data.whatsappUrl) {
-          waUrl = data.whatsappUrl;
-        }
-        formStatus.textContent = 'Saved! Opening WhatsApp with your trial pass request…';
       } catch {
         formStatus.textContent = 'Opening WhatsApp with your trial pass request…';
       } finally {
